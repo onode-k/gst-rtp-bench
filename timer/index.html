@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G2G Timer</title>
+<style>
+  :root { color-scheme: light; }
+  html, body { margin: 0; height: 100%; background: #ffffff; color: #0f172a;
+    font-family: 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+  #qr { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+  .readout { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-weight: 700;
+    font-variant-numeric: tabular-nums; text-align: center; line-height: 1.15; }
+  #time { font-size: var(--time-size, 48px); }
+  #frame { font-size: var(--frame-size, 32px); }
+  #panel { position: fixed; left: 8px; bottom: 8px; padding: 8px 10px; border-radius: 6px;
+    background: rgba(241, 245, 249, 0.95); border: 1px solid #cbd5e1; font-size: 12px; color: #334155; }
+  #panel label { display: inline-flex; align-items: center; gap: 6px; margin-right: 10px; }
+  #panel .stats { font-family: ui-monospace, Menlo, Consolas, monospace; margin-top: 4px; }
+  #panel button { font-size: 12px; }
+  body.hide-panel #panel { display: none; }
+</style>
+</head>
+<body>
+<canvas id="qr" aria-label="フレーム番号と時刻を埋め込んだQRコード"></canvas>
+<div class="readout" id="time">--:--:--.---</div>
+<div class="readout" id="frame">frame #0</div>
+
+<div id="panel">
+  <label>QRサイズ <input id="size" type="range" step="10"><span id="sizeVal"></span>px</label>
+  <button id="fs">全画面 (F)</button>
+  <button id="hide">パネルを隠す (H)</button>
+  <button id="reset">フレーム番号リセット (R)</button>
+  <div class="stats" id="stats"></div>
+</div>
+
+<script src="vendor/qrcode-generator/qrcode.js"></script>
+<script src="qr.js"></script>
+<script src="timer-core.js"></script>
+<script>
+'use strict';
+
+// DOM wiring only; the logic lives in timer-core.js and qr.js.
+const { qrLayout, qrRects, QR_SIZE, clampQrSize, textSizes, keyAction, TimerSession } = G2GTimer;
+const STORAGE_KEY = 'g2g.qrSize';
+
+const canvas = document.getElementById('qr');
+const ctx = canvas.getContext('2d', { alpha: false });
+const timeEl = document.getElementById('time');
+const frameEl = document.getElementById('frame');
+const statsEl = document.getElementById('stats');
+const sizeInput = document.getElementById('size');
+const sizeVal = document.getElementById('sizeVal');
+
+const session = new TimerSession();
+let qrCssSize = clampQrSize(localStorage.getItem(STORAGE_KEY));
+sizeInput.min = QR_SIZE.min;
+sizeInput.max = QR_SIZE.max;
+sizeInput.value = qrCssSize;
+
+function applySize() {
+  const { timePx, framePx } = textSizes(qrCssSize);
+  sizeVal.textContent = qrCssSize;
+  document.documentElement.style.setProperty('--time-size', `${timePx}px`);
+  document.documentElement.style.setProperty('--frame-size', `${framePx}px`);
+}
+
+function drawQR(qr) {
+  const layout = qrLayout(qr.size, qrCssSize, window.devicePixelRatio || 1);
+  if (canvas.width !== layout.devicePx) {
+    canvas.width = canvas.height = layout.devicePx;
+    canvas.style.width = canvas.style.height = `${layout.cssPx}px`;
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, layout.devicePx, layout.devicePx);
+  ctx.fillStyle = '#000000';
+  for (const [x, y, w, h] of qrRects(qr, layout)) ctx.fillRect(x, y, w, h);
+}
+
+function tick(ts) {
+  const f = session.frame(ts, performance.timeOrigin);
+  drawQR(G2GQR.encode(f.payload));
+  timeEl.textContent = f.timeText;
+  frameEl.textContent = f.frameText;
+  if (f.statsText !== null) statsEl.textContent = f.statsText;
+  requestAnimationFrame(tick);
+}
+
+const actions = {
+  fullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
+  },
+  panel() { document.body.classList.toggle('hide-panel'); },
+  reset() { session.reset(); },
+};
+
+sizeInput.addEventListener('input', () => {
+  qrCssSize = clampQrSize(sizeInput.value);
+  localStorage.setItem(STORAGE_KEY, qrCssSize);
+  applySize();
+});
+document.getElementById('fs').addEventListener('click', actions.fullscreen);
+document.getElementById('hide').addEventListener('click', actions.panel);
+document.getElementById('reset').addEventListener('click', actions.reset);
+document.addEventListener('keydown', (e) => {
+  const action = keyAction(e);
+  if (action) actions[action]();
+});
+
+applySize();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
