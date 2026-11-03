@@ -1,0 +1,11 @@
+{
+  "name": "g2g-timer",
+  "private": true,
+  "description": "Glass-to-glass latency measurement timer (QR + ms clock)",
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "devDependencies": {
+    "jsqr": "1.4.0"
+  }
+}
