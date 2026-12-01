@@ -485,7 +485,7 @@
 
   <!-- Thor -> PC -->
   <path d="M170,395 V540 H598" fill="none" stroke="#475569" stroke-width="2.5" marker-end="url(#arr)"/>
-  <text x="300" y="530" font-size="14" font-weight="700" fill="#334155">RTP over UDP（H.265）</text>
+  <text x="300" y="530" font-size="14" font-weight="700" fill="#334155">RTP（H.265）</text>
 
   <!-- Receiver PC -->
   <rect x="600" y="505" width="460" height="72" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="2"/>
