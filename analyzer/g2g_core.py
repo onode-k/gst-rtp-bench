@@ -109,6 +109,7 @@ class LatencyStats:
 
     count: int
     mean: float
+    std: float
     median: float
     p95: float
     p99: float
@@ -116,9 +117,11 @@ class LatencyStats:
     min: float
 
 
-def compute_stats(latencies_ms: list[int]) -> LatencyStats:
+def compute_stats(latencies_ms: list[float]) -> LatencyStats:
     """遅延の統計量を求める。サンプルが0件ならValueErrorを送出する。
 
+    標準偏差は、nで割る母標準偏差（numpy.stdの既定、ddof=0）である。
+    1本の録画で数千のサンプルがあり、n−1で割る標本標準偏差との違いは無視できるので、numpyの既定のままにしている。
     中央値・p95・p99は、numpy.percentileの既定の方法（線形補間）で求める。
     """
     if not latencies_ms:
@@ -128,6 +131,7 @@ def compute_stats(latencies_ms: list[int]) -> LatencyStats:
     return LatencyStats(
         count=len(a),
         mean=float(a.mean()),
+        std=float(a.std()),
         median=float(p50),
         p95=float(p95),
         p99=float(p99),
