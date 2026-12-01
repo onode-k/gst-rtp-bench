@@ -148,6 +148,8 @@ def test_stats_odd_count():
     s = compute_stats([30, 10, 50, 20, 40])  # 並び順によらない
     assert s.count == 5
     assert s.mean == pytest.approx(30)
+    # 平均30からの差の2乗は400, 100, 0, 100, 400。和1000を5で割って200、その平方根
+    assert s.std == pytest.approx(14.142136)
     assert s.median == pytest.approx(30)
     assert s.p95 == pytest.approx(48)
     assert s.p99 == pytest.approx(49.6)
@@ -159,12 +161,15 @@ def test_stats_even_count_median_is_midpoint():
     s = compute_stats([10, 20, 30, 40])
     assert s.median == pytest.approx(25)
     assert s.mean == pytest.approx(25)
+    # 平均25からの差の2乗は225, 25, 25, 225。和500をn=4で割って125（n−1で割ると166.7）、その平方根
+    assert s.std == pytest.approx(11.180340)
 
 
 def test_stats_single_sample():
     s = compute_stats([117])
     assert s.count == 1
     assert (s.mean, s.median, s.p95, s.p99, s.max, s.min) == (117, 117, 117, 117, 117, 117)
+    assert s.std == 0
 
 
 def test_stats_empty_raises():

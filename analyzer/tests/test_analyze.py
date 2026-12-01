@@ -68,7 +68,9 @@ def test_main_prints_breakdown_and_stats(scenario_video, capsys):
     assert main([str(scenario_video)]) == 0
     out = capsys.readouterr().out
     # 遅延は100, 117, 133, 150, 167。p95の位置は4*0.95 = 3.8番目なので150 + 0.8*17 = 163.6
+    # 標準偏差：平均133.4からの差の2乗は1115.56, 268.96, 0.16, 275.56, 1128.96。和2789.2を5で割って557.84、その平方根は23.62
     for line in [
+        f"== {scenario_video} ==",
         "録画フレーム数: 10",
         "  採用: 5",
         "  重複: 1",
@@ -77,6 +79,7 @@ def test_main_prints_breakdown_and_stats(scenario_video, capsys):
         "  遅延が0以下: 1",
         "遅延 [ms] (n=5)",
         "  平均値: 133.4",
+        "  標準偏差: 23.6",
         "  中央値: 133.0",
         "  p95: 163.6",
         "  p99: 166.3",
@@ -84,6 +87,7 @@ def test_main_prints_breakdown_and_stats(scenario_video, capsys):
         "  最小値: 100.0",
     ]:
         assert line in out.splitlines()
+    assert "== 全体" not in out  # 録画が1本なら全体は表示しない
 
 
 def test_main_writes_csv_with_all_frames(scenario_video, tmp_path):
@@ -94,6 +98,7 @@ def test_main_writes_csv_with_all_frames(scenario_video, tmp_path):
 
     assert len(rows) == len(SCENARIO)
     for i, (row, (_, status, latency)) in enumerate(zip(rows, SCENARIO)):
+        assert row["video"] == str(scenario_video)
         assert row["video_frame"] == str(i)
         assert row["status"] == status
         assert row["latency_ms"] == ("" if latency is None else str(latency))
@@ -103,6 +108,75 @@ def test_main_writes_csv_with_all_frames(scenario_video, tmp_path):
     assert [rows[7][k] for k in keys] == ["3", "1050", "1", "917"]
     assert [rows[1][k] for k in keys] == ["0", "1000", "0", "900"]  # 重複も値は出す
     assert [rows[3][k] for k in keys] == ["", "", "", ""]
+
+
+# 2本目の録画。1本目のSCENARIOと同じタイマーの値を含むが、重複の判定は録画ごとに行うので採用する
+SECOND = [
+    ([payload(0, 1000), payload(0, 800)], "ok", 200),
+    ([payload(1, 1017), payload(0, 784)], "ok", 233),
+    ([payload(1, 1017), payload(0, 784)], "duplicate", None),
+]
+
+
+@pytest.fixture
+def second_video(tmp_path):
+    path = tmp_path / "rec2.avi"
+    write_video(path, [frame_with_qrs(texts) for texts, _, _ in SECOND])
+    return path
+
+
+def test_main_prints_each_video_and_overall(scenario_video, second_video, capsys):
+    assert main([str(scenario_video), str(second_video)]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    # 2本目：遅延は200, 233。平均216.5、差の2乗は272.25, 272.25で平均272.25、その平方根は16.5
+    i = lines.index(f"== {second_video} ==")
+    assert lines[i + 1:i + 7] == [
+        "録画フレーム数: 3",
+        "  採用: 2",
+        "  重複: 1",
+        "  QRが足りない: 0",
+        "  QRが多すぎる: 0",
+        "  遅延が0以下: 0",
+    ]
+    assert "  標準偏差: 16.5" in lines[i:]
+    # 全体：遅延は100, 117, 133, 150, 167, 200, 233の7件。和1100なので平均1100/7 = 157.14
+    # 標準偏差：2乗の平均186056/7 = 26579.43から平均の2乗24693.88を引いて1885.55、その平方根は43.42
+    # p95の位置は6*0.95 = 5.7番目なので200 + 0.7*33 = 223.1。p99は5.94番目なので200 + 0.94*33 = 231.02
+    j = lines.index("== 全体（録画2本） ==")
+    assert lines[j + 1:] == [
+        "録画ごとの平均値 [ms]: 133.4 / 216.5",
+        "遅延 [ms] (n=7)",
+        "  平均値: 157.1",
+        "  標準偏差: 43.4",
+        "  中央値: 150.0",
+        "  p95: 223.1",
+        "  p99: 231.0",
+        "  最大値: 233.0",
+        "  最小値: 100.0",
+    ]
+
+
+def test_main_writes_csv_of_all_videos(scenario_video, second_video, tmp_path):
+    csv_path = tmp_path / "out.csv"
+    assert main([str(scenario_video), str(second_video), "--csv", str(csv_path)]) == 0
+    with open(csv_path, newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+
+    assert len(rows) == len(SCENARIO) + len(SECOND)
+    tail = rows[len(SCENARIO):]
+    assert [r["video"] for r in tail] == [str(second_video)] * len(SECOND)
+    assert [r["video_frame"] for r in tail] == ["0", "1", "2"]  # 録画ごとに0から数える
+    assert [r["status"] for r in tail] == [status for _, status, _ in SECOND]
+
+
+def test_main_fails_when_one_video_has_no_valid_sample(scenario_video, tmp_path, capsys):
+    empty = tmp_path / "empty.avi"
+    write_video(empty, [frame_with_qrs([])])
+    assert main([str(scenario_video), str(empty)]) == 1
+    captured = capsys.readouterr()
+    assert f"== {empty} ==" in captured.out.splitlines()  # 内訳は表示する
+    assert "== 全体" not in captured.out
+    assert f"有効なサンプルが0件のため、統計量を求められない: {empty}" in captured.err
 
 
 def test_main_fails_when_no_valid_sample(tmp_path, capsys):
