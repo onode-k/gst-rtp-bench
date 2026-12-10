@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 
 # エレメントごとの遅延の行は、次の形式である（GStreamerのplugins/tracers/gstlatency.c）。
-#   element-latency, element-id=(string)0x…, element=(string)nvvidconv0, src=(string)src, time=(guint64)1234567, ts=(guint64)…;
+#   element-latency, element-id=(string)0x…, element=(string)nvvconv0, src=(string)src, time=(guint64)1234567, ts=(guint64)…;
 # 行の先頭には、GST_DEBUGのログの時刻やスレッドなどが付く。
 # パイプライン全体の遅延の行（`latency, …`）と、エレメントが申告する遅延の行（`element-reported-latency, …`）は対象にしない。
 # この2種類の行は`element-latency,`を含まず、`element`・`src`・`time`・`ts`のフィールドもそろわないので、どちらの条件でも除外される。
@@ -24,7 +24,7 @@ _FIELD_RE = re.compile(r'\s*([\w-]+)=\([\w]+\)("(?:[^"\\]|\\.)*"|[^,;]*)')
 class ElementLatency:
     """`latency`トレーサーが記録した、エレメントの遅延の1件。"""
 
-    element: str  # エレメントの名前（例：nvvidconv0）
+    element: str  # エレメントの名前（例：nvvconv0）
     pad: str  # バッファーを渡したパッドの名前（例：src）
     time_ns: int  # 上流のエレメントがバッファーを渡し始めてから、このエレメントがバッファーを渡し始めるまでの時間
     ts_ns: int  # トレーサーが記録した時刻

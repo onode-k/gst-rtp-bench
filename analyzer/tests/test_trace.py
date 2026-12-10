@@ -19,8 +19,8 @@ def rec(element: str, time_ns: int, ts_ns: int, pad: str = "src") -> str:
 # ---- parse_line ----
 
 def test_parse_line_reads_element_latency():
-    assert parse_line(rec("nvvidconv0", 1234567, 9000000000)) == ElementLatency(
-        "nvvidconv0", "src", 1234567, 9000000000
+    assert parse_line(rec("nvvconv0", 1234567, 9000000000)) == ElementLatency(
+        "nvvconv0", "src", 1234567, 9000000000
     )
 
 
@@ -38,12 +38,12 @@ def test_parse_line_reads_quoted_value():
     "sink-element-id=(string)0x2, sink-element=(string)udpsink0, sink=(string)sink, "
     "time=(guint64)5, ts=(guint64)6;",
     # エレメントが申告する遅延の行
-    PREFIX + "element-reported-latency, element-id=(string)0x1, element=(string)nvvidconv0, "
+    PREFIX + "element-reported-latency, element-id=(string)0x1, element=(string)nvvconv0, "
     "live=(boolean)1, min=(guint64)0, max=(guint64)0, ts=(guint64)6;",
     # timeがない
-    PREFIX + "element-latency, element-id=(string)0x1, element=(string)nvvidconv0, src=(string)src, ts=(guint64)6;",
+    PREFIX + "element-latency, element-id=(string)0x1, element=(string)nvvconv0, src=(string)src, ts=(guint64)6;",
     # timeが整数でない
-    PREFIX + "element-latency, element-id=(string)0x1, element=(string)nvvidconv0, src=(string)src, "
+    PREFIX + "element-latency, element-id=(string)0x1, element=(string)nvvconv0, src=(string)src, "
     "time=(guint64)abc, ts=(guint64)6;",
     # トレーサー以外のログ
     "0:00:00.000000000 12345 0x1 INFO GST_INIT gst.c:1:init_pre: Initializing GStreamer Core Library",
@@ -57,13 +57,13 @@ def test_parse_line_ignores_other_lines(line):
 
 def test_group_by_element_keeps_first_appearance_order_and_converts_to_ms():
     records = [
-        ElementLatency("nvvidconv0", "src", 1_000_000, 1),
+        ElementLatency("nvvconv0", "src", 1_000_000, 1),
         ElementLatency("enc0", "src", 10_000_000, 2),
-        ElementLatency("nvvidconv0", "src", 2_500_000, 3),
+        ElementLatency("nvvconv0", "src", 2_500_000, 3),
     ]
     groups = group_by_element(records)
-    assert list(groups) == [("nvvidconv0", "src"), ("enc0", "src")]
-    assert groups[("nvvidconv0", "src")] == [1.0, 2.5]
+    assert list(groups) == [("nvvconv0", "src"), ("enc0", "src")]
+    assert groups[("nvvconv0", "src")] == [1.0, 2.5]
     assert groups[("enc0", "src")] == [10.0]
 
 
@@ -101,22 +101,22 @@ def write_log(tmp_path, name, lines):
 def test_main_prints_stats_per_element(tmp_path, capsys):
     log = write_log(tmp_path, "latency.log", [
         "0:00:00.000000000 12345 0x1 INFO GST_INIT gst.c:1:init_pre: Initializing GStreamer Core Library",
-        rec("nvvidconv0", 1_000_000, 1),
+        rec("nvvconv0", 1_000_000, 1),
         rec("enc0", 10_000_000, 2),
-        rec("nvvidconv0", 2_000_000, 3),
+        rec("nvvconv0", 2_000_000, 3),
         rec("enc0", 14_000_000, 4),
-        rec("nvvidconv0", 3_000_000, 5),
+        rec("nvvconv0", 3_000_000, 5),
     ])
     assert main([str(log)]) == 0
     out = capsys.readouterr().out
     # 期待値は手で計算した値である。
-    # nvvidconv0：[1, 2, 3]。標準偏差はsqrt(((1−2)² + 0 + (3−2)²) / 3) = 0.816…。
+    # nvvconv0：[1, 2, 3]。標準偏差はsqrt(((1−2)² + 0 + (3−2)²) / 3) = 0.816…。
     #   p95の位置は(3 − 1) × 0.95 = 1.9番目なので2 + 0.9 × 1 = 2.9。p99は2 + 0.98 × 1 = 2.98。
     # enc0：[10, 14]。標準偏差は2。p95は10 + 0.95 × 4 = 13.8、p99は10 + 0.99 × 4 = 13.96。
     assert out == (
         f"== {log} ==\n"
         "エレメントの遅延 [ms]\n"
-        "  nvvidconv0 (src): n=3 平均値 2.000 標準偏差 0.816 中央値 2.000 "
+        "  nvvconv0 (src): n=3 平均値 2.000 標準偏差 0.816 中央値 2.000 "
         "p95 2.900 p99 2.980 最大値 3.000 最小値 1.000\n"
         "  enc0 (src): n=2 平均値 12.000 標準偏差 2.000 中央値 12.000 "
         "p95 13.800 p99 13.960 最大値 14.000 最小値 10.000\n"
