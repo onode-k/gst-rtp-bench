@@ -7,7 +7,7 @@
 # 記事で対応する節：「ベースラインのパイプライン」の章
 #
 # カメラの映像をVIC（nvvidconv）でNV12に変換し、ハードウェアエンコーダーでH.265に圧縮して、
-# RTPでUDP送信する。エンコーダーはビットレート以外を、udpsinkは宛先以外を、デフォルト値のままにしている。
+# RTPでUDP送信する。エンコーダーはビットレート以外を、udpsinkは宛先（IPアドレスとポート番号）以外を、デフォルト値のままにしている。
 # 解像度・fps・ビットレートなどの条件は、sender/config.shで指定する。
 #
 # エレメントごとの遅延を測るときは、`latency`トレーサーを有効にして実行する。
@@ -27,5 +27,5 @@ gst-launch-1.0 -e \
   nvvidconv ! 'video/x-raw(memory:NVMM),format=NV12' ! \
   nvv4l2h265enc bitrate="${BITRATE}" ! \
   h265parse ! \
-  rtph265pay config-interval=-1 ! \
+  rtph265pay ! \
   udpsink host="${HOST}" port="${PORT}"
