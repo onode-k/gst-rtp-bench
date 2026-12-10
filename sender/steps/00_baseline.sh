@@ -10,18 +10,26 @@
 # RTPでUDP送信する。エンコーダーはビットレート以外を、udpsinkは宛先（IPアドレスとポート番号）以外を、デフォルト値のままにしている。
 # 解像度・fps・ビットレートなどの条件は、sender/config.shで指定する。
 #
-# エレメントごとの遅延を測るときは、`latency`トレーサーを有効にして実行する。
-# GST_DEBUG_FILEで、ログを標準エラー出力ではなくファイルに書き出す。
-# トレーサーを有効にすると処理が増えるので、G2G遅延はトレーサーを有効にせずに、別の実行で測る。
-# ログの集計はanalyzer/trace_analyze.pyで行う（analyzer/README.mdを参照）。
-#   GST_TRACERS="latency(flags=element)" GST_DEBUG="GST_TRACER:7" GST_DEBUG_FILE=latency.log ./sender/steps/00_baseline.sh
+# 前提の状態：電源モードは120W（デフォルト）、jetson_clocksは実行しない、VICのgovernorはtegra_wmark（デフォルト）。
+# 再起動した直後の状態である。
+#
+# エレメントごとの遅延は、sender/trace.shで`latency`トレーサーを有効にして測る（G2G遅延とは別の実行で測る）。
+#   ./sender/trace.sh ./sender/steps/00_baseline.sh
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../config.sh"
+source "${SCRIPT_DIR}/../state.sh"
 
-gst-launch-1.0 -e \
+require_power_mode 120W
+require_jetson_clocks off
+require_vic_governor tegra_wmark
+show_state
+
+# execで、このシェルをgst-launch-1.0に置き換える。
+# sender/trace.shがtimeoutで送るSIGINTを、gst-launch-1.0が直接受け取り、EOSを流してから終了できるようにするためである。
+exec gst-launch-1.0 -e \
   v4l2src device="${VIDEO_DEVICE}" ! \
   "video/x-raw,format=${VIDEO_FORMAT},width=${WIDTH},height=${HEIGHT},framerate=${FRAMERATE}/1" ! \
   nvvidconv ! 'video/x-raw(memory:NVMM),format=NV12' ! \

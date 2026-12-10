@@ -155,6 +155,13 @@ rec1.avi,3,too_few_qr,,,,,
 GST_TRACERS="latency(flags=element)" GST_DEBUG="GST_TRACER:7" GST_DEBUG_FILE=latency.log ./sender/steps/00_baseline.sh
 ```
 
+送信側では、これらの環境変数を付けてステップのスクリプトを決まった時間（デフォルトは70秒）だけ実行する`sender/trace.sh`も使える。
+記事の測定では、`trace.sh`で70秒実行し、起動直後の10秒を`--skip-seconds 10`で除いて集計する。
+
+```bash
+./sender/trace.sh ./sender/steps/00_baseline.sh
+```
+
 集計は次のコマンドで行う。[セットアップ](#セットアップ)の環境で実行する。
 このコマンドが使う外部のライブラリはnumpyだけで、OpenCVやzxing-cppは使わない。そのため、numpyが入っていれば、ログを書き出したJetsonの上でもそのまま集計できる。
 
