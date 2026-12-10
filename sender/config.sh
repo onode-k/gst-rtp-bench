@@ -11,13 +11,14 @@
 HOST="${HOST:-192.168.0.10}"
 PORT="${PORT:-5000}"
 
-# カメラ
-# カメラが対応しているフォーマット・解像度・fpsは、次のコマンドで確認できる。
+# カメラ（UVCカメラ）
+# 記事の測定に使ったカメラが出力できる形式（UYVYの1920x1280）に合わせている。
+# ほかのカメラを使うときは、カメラが対応しているフォーマット・解像度・fpsを次のコマンドで確認し、書き換える。
 #   v4l2-ctl -d /dev/video0 --list-formats-ext
 VIDEO_DEVICE="/dev/video0"
-VIDEO_FORMAT="YUY2"
+VIDEO_FORMAT="UYVY"
 WIDTH=1920
-HEIGHT=1080
+HEIGHT=1280
 FRAMERATE=30
 
 # エンコーダー（nvv4l2h265enc）
