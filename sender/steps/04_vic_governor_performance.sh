@@ -10,8 +10,8 @@
 # 実行する前に、次のコマンドを実行しておく。元に戻すには、performanceの代わりにtegra_wmarkを書き込むか、再起動する。
 #   echo performance | sudo tee /sys/class/devfreq/8188050000.vic/governor
 #
-# ステップ01〜03のTipsをすべて採用した前提で書いている。測定の結果、悪化して採用しなかったTipがあれば、
-# このスクリプトからそのTipを外す（記事の「この記事の進め方」を参照）。
+# ステップ01〜03のTipsは、測定の結果、どれも遅延が悪化しなかったので、すべて採用している。
+# 悪化したTipを以降のステップから外す方針は、記事の「本記事の進め方」を参照。
 #
 # エレメントごとの遅延は、sender/trace.shで`latency`トレーサーを有効にして測る（G2G遅延とは別の実行で測る）。
 #   ./sender/trace.sh ./sender/steps/04_vic_governor_performance.sh
