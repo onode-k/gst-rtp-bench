@@ -44,16 +44,20 @@ def test_read_no_qr():
 
 # 録画のフレームごとの、画面に写すQRコードの中身・期待する判定結果・期待する遅延
 SCENARIO = [
-    ([payload(0, 1000), payload(0, 900)], "ok", 100),
-    ([payload(0, 1000), payload(0, 900)], "duplicate", None),       # 録画の重複フレーム
-    ([payload(1, 1017), payload(0, 900)], "ok", 117),
-    ([], "too_few_qr", None),                                       # QRコードが写っていない
-    ([payload(2, 1033)], "too_few_qr", None),
-    ([payload(2, 1033), payload(1, 917), payload(0, 900)], "too_many_qr", None),
-    ([payload(2, 1033), payload(5, 1033)], "non_positive_latency", None),
-    ([payload(1, 917), payload(3, 1050)], "ok", 133),                # タイマー側が右にある
-    ([payload(0, 5000), payload(9, 4850)], "ok", 150),               # リセット後（フレーム番号0が再び現れる）
-    (["hello", payload(1, 5017), payload(0, 4850)], "ok", 167),      # タイマー以外のQRコードが混ざる
+    ([payload(0, 1000), payload(0, 900)], "previous_unknown", None),  # 録画の最初のフレーム
+    ([payload(0, 1000), payload(0, 900)], "duplicate", None),         # 録画の重複フレーム
+    ([payload(1, 1017), payload(1, 917)], "ok", 100),
+    ([payload(2, 1033), payload(1, 917)], "received_repeat", None),   # 受信フレーム1の2回目の表示
+    ([payload(3, 1050), payload(2, 933)], "ok", 117),
+    ([], "too_few_qr", None),                                         # QRコードが写っていない
+    ([payload(5, 1083)], "too_few_qr", None),
+    ([payload(6, 1100), payload(3, 950)], "previous_unknown", None),  # 直前のフレームが読めなかった
+    ([payload(4, 984), payload(7, 1117)], "ok", 133),                 # タイマー側が右にある
+    ([payload(8, 1133), payload(4, 984), payload(0, 900)], "too_many_qr", None),
+    ([payload(9, 1150), payload(5, 1150)], "non_positive_latency", None),
+    ([payload(0, 5000), payload(9, 4850)], "previous_unknown", None),  # リセット後（フレーム番号0が再び現れる）
+    (["hello", payload(1, 5017), payload(10, 4867)], "ok", 150),      # タイマー以外のQRコードが混ざる
+    ([payload(2, 5033), payload(11, 4866)], "ok", 167),
 ]
 
 
@@ -71,9 +75,11 @@ def test_main_prints_breakdown_and_stats(scenario_video, capsys):
     # 標準偏差：平均133.4からの差の2乗は1115.56, 268.96, 0.16, 275.56, 1128.96。和2789.2を5で割って557.84、その平方根は23.62
     for line in [
         f"== {scenario_video} ==",
-        "録画フレーム数: 10",
+        "録画フレーム数: 14",
         "  採用: 5",
         "  重複: 1",
+        "  受信映像が直前と同じ: 1",
+        "  直前のフレームが使えない: 3",
         "  QRが足りない: 2",
         "  QRが多すぎる: 1",
         "  遅延が0以下: 1",
@@ -105,16 +111,18 @@ def test_main_writes_csv_with_all_frames(scenario_video, tmp_path):
 
     # 2つ読めたフレームはタイマー側と受信映像側の値を出し、読めなかったフレームは空にする
     keys = ("timer_frame", "timer_ms", "received_frame", "received_ms")
-    assert [rows[7][k] for k in keys] == ["3", "1050", "1", "917"]
+    assert [rows[8][k] for k in keys] == ["7", "1117", "4", "984"]
     assert [rows[1][k] for k in keys] == ["0", "1000", "0", "900"]  # 重複も値は出す
-    assert [rows[3][k] for k in keys] == ["", "", "", ""]
+    assert [rows[3][k] for k in keys] == ["2", "1033", "1", "917"]  # 受信映像が直前と同じものも値は出す
+    assert [rows[5][k] for k in keys] == ["", "", "", ""]
 
 
-# 2本目の録画。1本目のSCENARIOと同じタイマーの値を含むが、重複の判定は録画ごとに行うので採用する
+# 2本目の録画。1本目のSCENARIOと同じタイマーの値を含むが、重複の判定は録画ごとに行うので重複としない
 SECOND = [
-    ([payload(0, 1000), payload(0, 800)], "ok", 200),
-    ([payload(1, 1017), payload(0, 784)], "ok", 233),
-    ([payload(1, 1017), payload(0, 784)], "duplicate", None),
+    ([payload(0, 1000), payload(0, 800)], "previous_unknown", None),
+    ([payload(1, 1017), payload(1, 817)], "ok", 200),
+    ([payload(2, 1067), payload(2, 834)], "ok", 233),
+    ([payload(2, 1067), payload(2, 834)], "duplicate", None),
 ]
 
 
@@ -130,10 +138,12 @@ def test_main_prints_each_video_and_overall(scenario_video, second_video, capsys
     lines = capsys.readouterr().out.splitlines()
     # 2本目：遅延は200, 233。平均216.5、差の2乗は272.25, 272.25で平均272.25、その平方根は16.5
     i = lines.index(f"== {second_video} ==")
-    assert lines[i + 1:i + 7] == [
-        "録画フレーム数: 3",
+    assert lines[i + 1:i + 9] == [
+        "録画フレーム数: 4",
         "  採用: 2",
         "  重複: 1",
+        "  受信映像が直前と同じ: 0",
+        "  直前のフレームが使えない: 1",
         "  QRが足りない: 0",
         "  QRが多すぎる: 0",
         "  遅延が0以下: 0",
@@ -165,7 +175,7 @@ def test_main_writes_csv_of_all_videos(scenario_video, second_video, tmp_path):
     assert len(rows) == len(SCENARIO) + len(SECOND)
     tail = rows[len(SCENARIO):]
     assert [r["video"] for r in tail] == [str(second_video)] * len(SECOND)
-    assert [r["video_frame"] for r in tail] == ["0", "1", "2"]  # 録画ごとに0から数える
+    assert [r["video_frame"] for r in tail] == ["0", "1", "2", "3"]  # 録画ごとに0から数える
     assert [r["status"] for r in tail] == [status for _, status, _ in SECOND]
 
 

@@ -28,6 +28,8 @@ from g2g_core import FrameResult, FrameStatus, LatencyCollector, LatencyStats, c
 STATUS_LABELS = {
     FrameStatus.OK: "採用",
     FrameStatus.DUPLICATE: "重複",
+    FrameStatus.RECEIVED_REPEAT: "受信映像が直前と同じ",
+    FrameStatus.PREVIOUS_UNKNOWN: "直前のフレームが使えない",
     FrameStatus.TOO_FEW_QR: "QRが足りない",
     FrameStatus.TOO_MANY_QR: "QRが多すぎる",
     FrameStatus.NON_POSITIVE_LATENCY: "遅延が0以下",
@@ -83,7 +85,7 @@ def csv_row(video: Path, video_frame: int, result: FrameResult) -> list[object]:
 def analyze(videos: list[Path], csv_path: Path | None) -> list[LatencyCollector]:
     """録画を1本ずつ、1フレームずつ処理し、録画ごとのLatencyCollectorを返す。
 
-    重複の判定は録画ごとに行う。csv_pathを指定すると、全録画のフレームごとの判定結果を1つのCSVに書き出す。
+    重複などの判定は録画ごとに行う。csv_pathを指定すると、全録画のフレームごとの判定結果を1つのCSVに書き出す。
     """
     collectors = []
     writer = None
