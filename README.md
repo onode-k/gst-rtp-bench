@@ -28,6 +28,7 @@ Qiitaの記事「Jetson AGX ThorでGStreamerの低遅延化Tipsを1つずつ試�
     - [4. G2G遅延を測る](#4-g2g遅延を測る)
     - [5. エレメントごとの遅延を測る](#5-エレメントごとの遅延を測る)
   - [注意](#注意)
+  - [ライセンス](#ライセンス)
 
 ## 実験の構成
 
@@ -185,3 +186,9 @@ cd analyzer
 - ステップ2〜4の設定（MAXN、`jetson_clocks`、VICのgovernor）は、クロックの上限を上げて固定するので、消費電力と発熱が増えると考えられる（測定はしていない）。
 - MAXNは、NVIDIAのドキュメントで、重い処理を長時間続けることは推奨されていないとされている（[Supported Modes and Power Efficiency](https://docs.nvidia.com/jetson/archives/r39.2.1/DeveloperGuide/SD/PlatformPowerAndPerformance/JetsonThor.html#supported-modes-and-power-efficiency)）。
 - 測定が終わったら、Jetsonを再起動して`jetson_clocks`とVICのgovernorの設定を戻し、`sudo nvpmodel -m 1`で電源モードを120Wに戻す。
+
+## ライセンス
+
+[MIT License](LICENSE)で公開する。
+
+ただし、`timer/vendor/qrcode-generator/`に同梱したqrcode-generatorは、作者のKazuhiko Arase氏によるMIT Licenseで提供されている（[timer/vendor/qrcode-generator/LICENSE](timer/vendor/qrcode-generator/LICENSE)）。
